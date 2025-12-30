@@ -1,5 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Colors } from '../constants/Colors';
 
 interface ConfirmDialogProps {
   visible: boolean;
@@ -29,20 +31,27 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
     >
       <View style={styles.overlay}>
         <View style={styles.dialog}>
+          {/* Icône d'alerte */}
+          <View style={styles.iconContainer}>
+            <Ionicons name="alert-circle" size={64} color="#FF6B6B" />
+          </View>
+
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.message}>{message}</Text>
-          
+
           <View style={styles.buttonsContainer}>
             <TouchableOpacity
               style={[styles.button, styles.cancelButton]}
               onPress={onCancel}
+              activeOpacity={0.8}
             >
               <Text style={styles.cancelButtonText}>{cancelText}</Text>
             </TouchableOpacity>
-            
+
             <TouchableOpacity
               style={[styles.button, styles.confirmButton]}
               onPress={onConfirm}
+              activeOpacity={0.8}
             >
               <Text style={styles.confirmButtonText}>{confirmText}</Text>
             </TouchableOpacity>
@@ -56,62 +65,65 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
   dialog: {
-    backgroundColor: '#fff',
-    borderRadius: 20,
-    padding: 25,
+    backgroundColor: Colors.background.card,
+    borderRadius: 24,
+    padding: 32,
     width: '85%',
     maxWidth: 400,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
     elevation: 10,
+    alignItems: 'center',
+  },
+  iconContainer: {
+    marginBottom: 20,
   },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 15,
+    fontSize: 24,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: 12,
     textAlign: 'center',
   },
   message: {
     fontSize: 16,
-    color: '#666',
-    marginBottom: 25,
+    color: Colors.text.secondary,
+    marginBottom: 32,
     textAlign: 'center',
     lineHeight: 24,
   },
   buttonsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    gap: 15,
+    gap: 16,
+    width: '100%',
   },
   button: {
     flex: 1,
-    paddingVertical: 14,
-    borderRadius: 12,
+    paddingVertical: 16,
+    borderRadius: 16,
     alignItems: 'center',
   },
   cancelButton: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: Colors.background.default,
+    borderWidth: 2,
+    borderColor: Colors.primary.light,
   },
   confirmButton: {
-    backgroundColor: '#E74C3C',
+    backgroundColor: '#FF6B6B',
   },
   cancelButtonText: {
-    color: '#666',
+    color: Colors.text.primary,
     fontSize: 16,
     fontWeight: '600',
   },
   confirmButtonText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
   },
 });
 

@@ -14,17 +14,17 @@ export default function RootLayout() {
         },
       }}
     >
-      <Stack.Screen 
-        name="index" 
-        options={{ title: '☀️ Mes Villes' }} 
+      <Stack.Screen
+        name="index"
+        options={{ title: 'SkyTrack' }}
       />
-      <Stack.Screen 
-        name="detail/[id]" 
-        options={{ title: 'Détails Météo' }} 
+      <Stack.Screen
+        name="detail/[id]"
+        options={{ title: 'Détails Météo' }}
       />
-      <Stack.Screen 
-        name="ajouter" 
-        options={{ title: 'Ajouter une ville' }} 
+      <Stack.Screen
+        name="ajouter"
+        options={{ title: 'Ajouter une ville' }}
       />
     </Stack>
   );

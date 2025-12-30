@@ -54,6 +54,16 @@ class VilleViewSet(viewsets.ModelViewSet):
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
     
+    @action(detail=True, methods=['post'])
+    def toggle_favori(self, request, pk=None):
+        """Bascule le statut favori d'une ville"""
+        ville = self.get_object()
+        ville.est_favori = not ville.est_favori
+        ville.save()
+        
+        serializer = VilleDetailSerializer(ville)
+        return Response(serializer.data)
+    
     def create(self, request):
         """Crée une nouvelle ville et récupère sa météo"""
         serializer = self.get_serializer(data=request.data)

@@ -1,53 +1,67 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TextInput,
-  TouchableOpacity,
   FlatList,
+  TouchableOpacity,
   Alert,
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { villeService } from '../src/services/api';
+import { Colors } from '../src/constants/Colors';
 
 export default function AjouterVilleScreen() {
   const router = useRouter();
-  const [recherche, setRecherche] = useState('');
-  const [resultats, setResultats] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [ajoutEnCours, setAjoutEnCours] = useState(false);
+  const [searchTimeout, setSearchTimeout] = useState<any>(null);
 
-  const rechercherVille = async () => {
-    if (recherche.trim().length < 2) {
-      Alert.alert('Attention', 'Entrez au moins 2 caractères');
-      return;
+  useEffect(() => {
+    if (searchQuery.length >= 2) {
+      // Debounce de 500ms
+      if (searchTimeout) clearTimeout(searchTimeout);
+
+      const timeout = setTimeout(() => {
+        rechercherVille();
+      }, 500);
+
+      setSearchTimeout(timeout);
+    } else {
+      setResults([]);
     }
 
+    return () => {
+      if (searchTimeout) clearTimeout(searchTimeout);
+    };
+  }, [searchQuery]);
+
+  const rechercherVille = async () => {
     try {
       setLoading(true);
-      const data = await villeService.rechercherVille(recherche);
-      
-      if (data.length === 0) {
-        Alert.alert('Aucun résultat', 'Aucune ville trouvée avec ce nom');
-      }
-      
-      setResultats(data);
+      const data = await villeService.rechercherVille(searchQuery);
+      setResults(data);
     } catch (error) {
-      Alert.alert('Erreur', 'Impossible de rechercher la ville');
-      console.error(error);
+      console.error('Erreur recherche:', error);
     } finally {
       setLoading(false);
     }
   };
 
   const ajouterVille = async (ville: any) => {
+    // Empêcher double-clic
+    if (loading) return;
+
+    setLoading(true);
+
     try {
-      setAjoutEnCours(true);
-      
       const villeData = {
         nom: ville.name,
         pays: ville.country,
@@ -56,36 +70,57 @@ export default function AjouterVilleScreen() {
       };
 
       await villeService.ajouterVille(villeData);
-      Alert.alert('Succès', `${ville.name} ajoutée avec succès !`);
-      router.back();
+
+      // Succès - redirection immédiate
+      router.push('/');
+
+      setTimeout(() => {
+        Alert.alert('✅ Ajoutée', `${ville.name} a été ajoutée à votre liste !`);
+      }, 300);
     } catch (error: any) {
-      if (error.response?.status === 400) {
-        Alert.alert('Erreur', 'Cette ville existe déjà');
+      // Suppression du console.log pour éviter pollution console
+
+      // Gestion professionnelle des erreurs
+      if (error.response?.status === 400 || error.message?.includes('déjà')) {
+        Alert.alert(
+          '⚠️ Déjà ajoutée',
+          `${ville.name} est déjà dans votre liste.`,
+          [{ text: 'OK', onPress: () => router.push('/') }]
+        );
+      } else if (error.response?.status === 404) {
+        Alert.alert('❌ Erreur', 'Service indisponible. Vérifiez votre connexion.');
       } else {
-        Alert.alert('Erreur', "Impossible d'ajouter la ville");
+        Alert.alert('❌ Erreur', 'Impossible d\'ajouter la ville. Réessayez.');
       }
-      console.error(error);
     } finally {
-      setAjoutEnCours(false);
+      setLoading(false);
     }
   };
 
-  const renderResultat = ({ item }: { item: any }) => (
+  const renderResultItem = ({ item }: { item: any }) => (
     <TouchableOpacity
-      style={styles.resultatItem}
+      style={styles.resultCard}
       onPress={() => ajouterVille(item)}
-      disabled={ajoutEnCours}
+      disabled={loading}
+      activeOpacity={loading ? 1 : 0.7}
     >
-      <View style={styles.resultatInfo}>
-        <Text style={styles.resultatNom}>{item.name}</Text>
-        <Text style={styles.resultatPays}>
-          {item.country} {item.state ? `• ${item.state}` : ''}
-        </Text>
-        <Text style={styles.resultatCoords}>
-          📍 {item.lat.toFixed(2)}, {item.lon.toFixed(2)}
-        </Text>
+      <View style={styles.resultLeft}>
+        <Ionicons name="location" size={24} color={Colors.primary.main} />
+        <View style={styles.resultInfo}>
+          <Text style={styles.resultName}>{item.name}</Text>
+          <Text style={styles.resultDetails}>
+            {item.country}{item.state ? ` • ${item.state}` : ''}
+          </Text>
+          <Text style={styles.resultCoords}>
+            {item.lat.toFixed(2)}°, {item.lon.toFixed(2)}°
+          </Text>
+        </View>
       </View>
-      <Text style={styles.ajouterIcon}>+</Text>
+      <Ionicons
+        name={loading ? "checkmark-circle" : "add-circle"}
+        size={32}
+        color={loading ? Colors.accent.success : Colors.primary.main}
+      />
     </TouchableOpacity>
   );
 
@@ -94,57 +129,85 @@ export default function AjouterVilleScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.input}
-          placeholder="Entrez le nom d'une ville..."
-          value={recherche}
-          onChangeText={setRecherche}
-          onSubmitEditing={rechercherVille}
-          autoCapitalize="words"
-          returnKeyType="search"
-        />
-        <TouchableOpacity
-          style={styles.searchButton}
-          onPress={rechercherVille}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.searchButtonText}>🔍</Text>
+      {/* Header gradient */}
+      <LinearGradient
+        colors={Colors.primary.gradient as any}
+        style={styles.header}
+      >
+        <View style={styles.headerContent}>
+          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
+            <Ionicons name="arrow-back" size={24} color="#fff" />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Ajouter une ville</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+
+        {/* Barre de recherche */}
+        <View style={styles.searchContainer as any}>
+          <Ionicons name="search" size={22} color={Colors.text.secondary} />
+          <TextInput
+            style={[styles.searchInput as any, { outlineStyle: 'none' } as any]}
+            placeholder="Rechercher une ville..."
+            placeholderTextColor={Colors.text.light}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            autoFocus
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={22} color={Colors.text.secondary} />
+            </TouchableOpacity>
           )}
-        </TouchableOpacity>
+        </View>
+      </LinearGradient>
+
+      {/* Contenu */}
+      <View style={styles.content}>
+        {loading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={Colors.primary.main} />
+            <Text style={styles.loadingText}>Recherche en cours...</Text>
+          </View>
+        )}
+
+        {!loading && searchQuery.length === 0 && (
+          <View style={styles.emptyState}>
+            <Ionicons
+              name="search-circle-outline"
+              size={80}
+              color={Colors.primary.light}
+            />
+            <Text style={styles.emptyTitle}>Recherchez une ville</Text>
+            <Text style={styles.emptySubtitle}>
+              Tapez au moins 2 caractères pour voir les suggestions
+            </Text>
+          </View>
+        )}
+
+        {!loading && searchQuery.length > 0 && results.length === 0 && (
+          <View style={styles.emptyState}>
+            <Ionicons
+              name="sad-outline"
+              size={80}
+              color={Colors.text.light}
+            />
+            <Text style={styles.emptyTitle}>Aucune ville trouvée</Text>
+            <Text style={styles.emptySubtitle}>
+              Essayez avec un autre nom
+            </Text>
+          </View>
+        )}
+
+        {!loading && results.length > 0 && (
+          <FlatList
+            data={results}
+            keyExtractor={(item, index) => `${item.name}-${index}`}
+            renderItem={renderResultItem}
+            contentContainerStyle={styles.resultsContainer}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
       </View>
-
-      {loading ? (
-        <View style={styles.centeredContainer}>
-          <ActivityIndicator size="large" color="#4A90E2" />
-          <Text style={styles.loadingText}>Recherche en cours...</Text>
-        </View>
-      ) : resultats.length > 0 ? (
-        <FlatList
-          data={resultats}
-          keyExtractor={(item, index) => `${item.lat}-${item.lon}-${index}`}
-          renderItem={renderResultat}
-          contentContainerStyle={styles.listeResultats}
-        />
-      ) : (
-        <View style={styles.centeredContainer}>
-          <Text style={styles.emptyText}>
-            {recherche.length > 0
-              ? 'Aucun résultat. Essayez un autre nom.'
-              : "🌍 Recherchez une ville pour l'ajouter"}
-          </Text>
-        </View>
-      )}
-
-      {ajoutEnCours && (
-        <View style={styles.overlay}>
-          <ActivityIndicator size="large" color="#fff" />
-          <Text style={styles.overlayText}>Ajout en cours...</Text>
-        </View>
-      )}
     </KeyboardAvoidingView>
   );
 }
@@ -152,109 +215,122 @@ export default function AjouterVilleScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: Colors.background.default,
+  },
+  header: {
+    paddingTop: 50,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+  },
+  headerContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#fff',
+    flex: 1,
+    textAlign: 'center',
+  },
+  headerSpacer: {
+    width: 40,
   },
   searchContainer: {
     flexDirection: 'row',
-    padding: 20,
-    backgroundColor: '#fff',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
   },
-  input: {
+  searchInput: {
     flex: 1,
-    height: 50,
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 10,
-    paddingHorizontal: 15,
     fontSize: 16,
-    backgroundColor: '#f9f9f9',
+    color: Colors.text.primary,
   },
-  searchButton: {
-    width: 50,
-    height: 50,
-    backgroundColor: '#4A90E2',
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: 10,
+  content: {
+    flex: 1,
   },
-  searchButtonText: {
-    fontSize: 24,
-  },
-  centeredContainer: {
+  loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    gap: 16,
   },
   loadingText: {
-    marginTop: 10,
     fontSize: 16,
-    color: '#666',
+    color: Colors.text.secondary,
+    fontWeight: '500',
   },
-  emptyText: {
-    fontSize: 16,
-    color: '#999',
-    textAlign: 'center',
-    paddingHorizontal: 40,
-  },
-  listeResultats: {
-    padding: 10,
-  },
-  resultatItem: {
-    flexDirection: 'row',
-    backgroundColor: '#fff',
-    borderRadius: 10,
-    padding: 15,
-    marginVertical: 5,
-    marginHorizontal: 10,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  resultatInfo: {
+  emptyState: {
     flex: 1,
-  },
-  resultatNom: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  resultatPays: {
-    fontSize: 14,
-    color: '#666',
-    marginTop: 3,
-  },
-  resultatCoords: {
-    fontSize: 12,
-    color: '#999',
-    marginTop: 3,
-  },
-  ajouterIcon: {
-    fontSize: 32,
-    color: '#4A90E2',
-    fontWeight: 'bold',
-  },
-  overlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
     justifyContent: 'center',
     alignItems: 'center',
+    paddingHorizontal: 40,
+    gap: 12,
   },
-  overlayText: {
-    color: '#fff',
-    fontSize: 16,
-    marginTop: 10,
+  emptyTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginTop: 16,
+  },
+  emptySubtitle: {
+    fontSize: 15,
+    color: Colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  resultsContainer: {
+    padding: 16,
+  },
+  resultCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.background.card,
+    padding: 16,
+    borderRadius: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(124, 179, 232, 0.15)',
+  },
+  resultLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+  },
+  resultInfo: {
+    flex: 1,
+  },
+  resultName: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
+    marginBottom: 4,
+  },
+  resultDetails: {
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '500',
+    marginBottom: 2,
+  },
+  resultCoords: {
+    fontSize: 12,
+    color: Colors.text.light,
+    fontWeight: '400',
   },
 });

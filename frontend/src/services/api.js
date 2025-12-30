@@ -57,38 +57,52 @@ export const villeService = {
 
   // Actualiser la météo
   actualiserMeteo: async (id) => {
-  try {
-    console.log('🔵 Service API: actualiserMeteo appelé avec ID:', id);
-    console.log('🔵 URL:', `/villes/${id}/actualiser_meteo/`);
-    console.log('🔵 Envoi de la requête POST...');
-    
-    const response = await api.post(`/villes/${id}/actualiser_meteo/`);
-    
-    console.log('🔵 Réponse reçue!');
-    console.log('🔵 Status:', response.status);
-    console.log('🔵 Données:', response.data);
-    console.log('🔵 Météo actuelle dans la réponse:', response.data?.meteo_actuelle);
-    console.log('🔵 Prévisions dans la réponse:', response.data?.previsions?.length, 'prévisions');
-    
-    return response.data;
-  } catch (error) {
-    console.error('🔴 Erreur actualiserMeteo dans le service:', error);
-    console.error('🔴 Response:', error.response);
-    console.error('🔴 Data:', error.response?.data);
-    throw error;
-  }
-},
+    try {
+      console.log('🔵 Service API: actualiserMeteo appelé avec ID:', id);
+      console.log('🔵 URL:', `/villes/${id}/actualiser_meteo/`);
+      console.log('🔵 Envoi de la requête POST...');
+
+      const response = await api.post(`/villes/${id}/actualiser_meteo/`);
+
+      console.log('🔵 Réponse reçue!');
+      console.log('🔵 Status:', response.status);
+      console.log('🔵 Données:', response.data);
+      console.log('🔵 Météo actuelle dans la réponse:', response.data?.meteo_actuelle);
+      console.log('🔵 Prévisions dans la réponse:', response.data?.previsions?.length, 'prévisions');
+
+      return response.data;
+    } catch (error) {
+      console.error('🔴 Erreur actualiserMeteo dans le service:', error);
+      console.error('🔴 Response:', error.response);
+      console.error('🔴 Data:', error.response?.data);
+      throw error;
+    }
+  },
+
+  // Basculer le statut favori d'une ville
+  toggleFavori: async (id) => {
+    try {
+      console.log('⭐ Service API: toggleFavori appelé avec ID:', id);
+      const response = await api.post(`/villes/${id}/toggle_favori/`);
+      console.log('⭐ Favori togglé:', response.data);
+      return response.data;
+    } catch (error) {
+      console.error('🔴 Erreur toggleFavori:', error);
+      throw error;
+    }
+  },
+
   // Supprimer une ville
   supprimerVille: async (id) => {
     try {
       console.log('🔵 Service API: supprimerVille appelé avec ID:', id);
       console.log('🔵 URL de suppression:', `/villes/${id}/`);
-      
+
       const response = await api.delete(`/villes/${id}/`);
-      
+
       console.log('🔵 Réponse API suppression:', response);
       console.log('🔵 Status:', response.status);
-      
+
       return true;
     } catch (error) {
       console.error('🔴 Erreur supprimerVille dans le service:', error);

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "meteo-app",
-    "slug": "meteo-app",
+    "name": "SkyTrack",
+    "slug": "skytrack",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",

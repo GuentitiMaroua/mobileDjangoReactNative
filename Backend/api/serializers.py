@@ -3,57 +3,61 @@ from .models import Ville, Meteo, Prevision
 
 
 class VilleSerializer(serializers.ModelSerializer):
-    """Serializer pour le modèle Ville"""
-    meteo_actuelle = serializers.SerializerMethodField()
-    
+    """Serializer de base pour les villes"""
     class Meta:
         model = Ville
-        fields = ['id', 'nom', 'pays', 'latitude', 'longitude', 'date_ajout', 'meteo_actuelle']
-        read_only_fields = ['id', 'date_ajout']
+        fields = ['id', 'nom', 'pays', 'latitude', 'longitude', 'date_ajout', 'est_favori', 'ordre_affichage']
+        read_only_fields = ['date_ajout']
     
-    def get_meteo_actuelle(self, obj):
-        """Récupère la météo la plus récente"""
-        meteo = obj.meteos.first()
-        if meteo:
-            return {
-                'id': meteo.id,
-                'temperature': meteo.temperature,
-                'temperature_min': meteo.temperature_min,
-                'temperature_max': meteo.temperature_max,
-                'ressenti': meteo.ressenti,
-                'description': meteo.description,
-                'icone': meteo.icone,
-                'humidite': meteo.humidite,
-                'pression': meteo.pression,
-                'vitesse_vent': meteo.vitesse_vent,
-                'timestamp': meteo.timestamp,
-            }
-        return None
+    def validate_nom(self, value):
+        """Valider le nom de la ville"""
+        if len(value) < 2:
+            raise serializers.ValidationError(
+                "Le nom de la ville doit contenir au moins 2 caractères"
+            )
+        if len(value) > 100:
+            raise serializers.ValidationError(
+                "Le nom de la ville ne peut pas dépasser 100 caractères"
+            )
+        return value.strip()
+    
+    def validate_pays(self, value):
+        """Valider le code pays"""
+        if len(value) != 2:
+            raise serializers.ValidationError(
+                "Le code pays doit contenir exactement 2 caractères"
+            )
+        return value.upper()
+    
+    def validate_latitude(self, value):
+        """Valider la latitude"""
+        if not -90 <= value <= 90:
+            raise serializers.ValidationError(
+                "La latitude doit être comprise entre -90 et 90"
+            )
+        return value
+    
+    def validate_longitude(self, value):
+        """Valider la longitude"""
+        if not -180 <= value <= 180:
+            raise serializers.ValidationError(
+                "La longitude doit être comprise entre -180 et 180"
+            )
+        return value
 
 
 class MeteoSerializer(serializers.ModelSerializer):
-    """Serializer pour le modèle Météo"""
-    ville = VilleSerializer(read_only=True)
-    
+    """Serializer pour les données météo"""
     class Meta:
         model = Meteo
-        fields = [
-            'id', 'ville', 'temperature', 'temperature_min', 'temperature_max',
-            'ressenti', 'description', 'icone', 'humidite', 'pression',
-            'vitesse_vent', 'timestamp', 'date_recuperation'
-        ]
-        read_only_fields = ['id', 'date_recuperation']
+        fields = '__all__'
 
 
 class PrevisionSerializer(serializers.ModelSerializer):
-    """Serializer pour le modèle Prévision"""
+    """Serializer pour les prévisions"""
     class Meta:
         model = Prevision
-        fields = [
-            'id', 'timestamp', 'temperature', 'description',
-            'icone', 'probabilite_pluie'
-        ]
-        read_only_fields = ['id']
+        fields = '__all__'
 
 
 class VilleDetailSerializer(serializers.ModelSerializer):
@@ -63,10 +67,12 @@ class VilleDetailSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = Ville
-        fields = ['id', 'nom', 'pays', 'latitude', 'longitude', 'meteo_actuelle', 'previsions']
+        fields = ['id', 'nom', 'pays', 'latitude', 'longitude', 'date_ajout', 
+                  'est_favori', 'ordre_affichage', 'meteo_actuelle', 'previsions']
+        read_only_fields = ['date_ajout']
     
     def get_meteo_actuelle(self, obj):
-        """Récupère la météo la plus récente"""
+        """Récupérer la météo la plus récente"""
         meteo = obj.meteos.first()
         if meteo:
             return MeteoSerializer(meteo).data

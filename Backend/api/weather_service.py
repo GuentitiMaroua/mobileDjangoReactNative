@@ -60,6 +60,8 @@ class WeatherService:
                     'humidite': data['main']['humidity'],
                     'pression': data['main']['pressure'],
                     'vitesse_vent': data['wind']['speed'],
+                    'lever_soleil': data.get('sys', {}).get('sunrise'),
+                    'coucher_soleil': data.get('sys', {}).get('sunset'),
                 }
             )
             
@@ -71,7 +73,7 @@ class WeatherService:
     
     @classmethod
     def obtenir_previsions(cls, ville):
-        """Récupère les prévisions sur 24h pour une ville"""
+        """Récupère les prévisions sur 5 jours pour une ville"""
         url = f"{cls.BASE_URL}/forecast"
         params = {
             'lat': ville.latitude,
@@ -79,7 +81,7 @@ class WeatherService:
             'appid': cls.API_KEY,
             'units': 'metric',
             'lang': 'fr',
-            'cnt': 8  # 8 périodes de 3h = 24h
+            'cnt': 40  # 40 périodes de 3h = 5 jours
         }
         
         try:

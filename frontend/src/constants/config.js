@@ -1,5 +1,5 @@
 // Configuration de l'application
-export const API_URL = 'http://127.0.0.1:8000/api';
+export const API_URL = 'http://192.168.11.100:8000/api';
 
-// Si vous testez sur un téléphone physique, remplacez par l'IP de votre ordinateur
-// export const API_URL = 'http://192.168.1.X:8000/api';
+// Pour web/localhost, utilisez: http://127.0.0.1:8000/api
+// Pour mobile, utilisez l'IP de votre PC: http://192.168.11.100:8000/api

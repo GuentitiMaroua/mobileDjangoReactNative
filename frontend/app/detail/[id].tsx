@@ -5,329 +5,385 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
   Alert,
   ActivityIndicator,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import { villeService } from '../../src/services/api';
-import CartePrevision from '../../src/components/CartePrevision';
+import WeatherIcon from '../../src/components/WeatherIcon';
+import SunMoonCard from '../../src/components/SunMoonCard';
+import WeekForecast from '../../src/components/WeekForecast';
+import { Colors } from '../../src/constants/Colors';
 import ConfirmDialog from '../../src/components/ConfirmDialog';
 
 export default function DetailVilleScreen() {
-  const { id } = useLocalSearchParams();
   const router = useRouter();
+  const { id } = useLocalSearchParams();
   const [ville, setVille] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [actualisationEnCours, setActualisationEnCours] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   useEffect(() => {
-    chargerDetailVille();
+    chargerVille();
   }, []);
 
-  const chargerDetailVille = async () => {
+  // Auto-refresh toutes les 5 minutes
+  useEffect(() => {
+    const interval = setInterval(() => {
+      chargerVilleSilencieux();
+    }, 5 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const chargerVille = async () => {
     try {
       setLoading(true);
       const data = await villeService.getVilleById(Number(id));
       setVille(data);
     } catch (error) {
       Alert.alert('Erreur', 'Impossible de charger les détails');
-      console.error(error);
+      router.back();
     } finally {
       setLoading(false);
     }
   };
 
-  const actualiserMeteo = async () => {
-  try {
-    console.log('🔄 === DÉBUT ACTUALISATION MÉTÉO ===');
-    console.log('🔄 ID de la ville:', id);
-    console.log('🔄 Données avant actualisation:', {
-      temperature: ville?.meteo_actuelle?.temperature,
-      description: ville?.meteo_actuelle?.description,
-      timestamp: ville?.meteo_actuelle?.timestamp,
-    });
-    
-    setActualisationEnCours(true);
-    console.log('🔄 Appel API actualiser_meteo...');
-    
-    const data = await villeService.actualiserMeteo(Number(id));
-    
-    console.log('✅ Données reçues de l\'API:', data);
-    console.log('✅ Nouvelle météo:', {
-      temperature: data?.meteo_actuelle?.temperature,
-      description: data?.meteo_actuelle?.description,
-      timestamp: data?.meteo_actuelle?.timestamp,
-    });
-    console.log('✅ Nombre de prévisions:', data?.previsions?.length);
-    
-    setVille(data);
-    console.log('✅ État ville mis à jour');
-    console.log('🔄 === FIN ACTUALISATION MÉTÉO ===');
-    
-    Alert.alert('Succès', 'Météo actualisée !');
-  } catch (error: any) {
-    console.error('❌ === ERREUR ACTUALISATION MÉTÉO ===');
-    console.error('❌ Erreur:', error);
-    console.error('❌ Message:', error.message);
-    console.error('❌ Response:', error.response?.data);
-    console.error('❌ Status:', error.response?.status);
-    
-    Alert.alert('Erreur', "Impossible d'actualiser la météo");
-  } finally {
-    setActualisationEnCours(false);
-    console.log('🔄 Actualisation terminée (actualisationEnCours = false)');
-  }
-};
-
-  const supprimerVille = () => {
-    console.log('🔴 Tentative de suppression');
-    setShowDeleteDialog(true);
+  const chargerVilleSilencieux = async () => {
+    try {
+      const data = await villeService.getVilleById(Number(id));
+      setVille(data);
+    } catch (error) {
+      console.log('Erreur refresh silencieux');
+    }
   };
 
-  const confirmerSuppression = async () => {
-    setShowDeleteDialog(false);
-    
+  const supprimerVille = async () => {
     try {
-      console.log('📡 Appel API DELETE pour ville ID:', Number(id));
       await villeService.supprimerVille(Number(id));
-      console.log('✅ Ville supprimée avec succès');
-      router.replace('/');
-    } catch (error: any) {
-      console.error('❌ Erreur lors de la suppression:', error);
+      router.push('/');
+      setTimeout(() => {
+        Alert.alert('Supprimée', 'La ville a été supprimée');
+      }, 300);
+    } catch (error) {
       Alert.alert('Erreur', 'Impossible de supprimer la ville');
     }
   };
 
-  const annulerSuppression = () => {
-    console.log('❌ Suppression annulée');
-    setShowDeleteDialog(false);
-  };
-
-  if (loading) {
+  if (loading || !ville) {
     return (
-      <View style={styles.centeredContainer}>
-        <ActivityIndicator size="large" color="#4A90E2" />
-        <Text style={styles.loadingText}>Chargement...</Text>
-      </View>
-    );
-  }
-
-  if (!ville || !ville.meteo_actuelle) {
-    return (
-      <View style={styles.centeredContainer}>
-        <Text style={styles.errorText}>Données non disponibles</Text>
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color={Colors.primary.main} />
       </View>
     );
   }
 
   const meteo = ville.meteo_actuelle;
-  const iconeUrl = `https://openweathermap.org/img/wn/${meteo.icone}@4x.png`;
 
   return (
-    <ScrollView style={styles.container}>
-      {/* En-tête avec ville et météo actuelle */}
-      <View style={styles.header}>
-        <Text style={styles.nomVille}>{ville.nom}, {ville.pays}</Text>
-        <Image source={{ uri: iconeUrl }} style={styles.iconeGrande} />
-        <Text style={styles.temperatureGrande}>{Math.round(meteo.temperature)}°C</Text>
-        <Text style={styles.description}>{meteo.description}</Text>
-        <Text style={styles.ressenti}>Ressenti: {Math.round(meteo.ressenti)}°C</Text>
-      </View>
+    <View style={styles.container}>
+      {/* Header gradient */}
+      <LinearGradient
+        colors={Colors.primary.gradient as any}
+        style={styles.header}
+      >
+        <View style={styles.headerTop}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.headerButton}
+          >
+            <Ionicons name="arrow-back" size={24} color="#fff" />
+          </TouchableOpacity>
 
-      {/* Détails météo */}
-      <View style={styles.detailsContainer}>
-        <View style={styles.detailRow}>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>Min</Text>
-            <Text style={styles.detailValue}>{Math.round(meteo.temperature_min)}°C</Text>
-          </View>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>Max</Text>
-            <Text style={styles.detailValue}>{Math.round(meteo.temperature_max)}°C</Text>
+          <Text style={styles.headerTitle}>{ville.nom}</Text>
+
+          <TouchableOpacity
+            onPress={() => setShowDeleteDialog(true)}
+            style={styles.headerButton}
+          >
+            <Ionicons name="trash-outline" size={24} color="#fff" />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.country}>{ville.pays}</Text>
+      </LinearGradient>
+
+      <ScrollView
+        style={styles.content}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        {/* Grande icône météo et température */}
+        <View style={styles.mainWeatherSection}>
+          <WeatherIcon code={meteo.icone} size={120} />
+          <Text style={styles.temperature}>{Math.round(meteo.temperature)}°</Text>
+          <Text style={styles.description}>{meteo.description}</Text>
+          <View style={styles.minMaxRow}>
+            <View style={styles.minMaxItem}>
+              <Ionicons name="arrow-up" size={16} color="#FFB74D" />
+              <Text style={styles.minMaxText}>Max {Math.round(meteo.temperature_max)}°</Text>
+            </View>
+            <View style={styles.minMaxItem}>
+              <Ionicons name="arrow-down" size={16} color="#64B5F6" />
+              <Text style={styles.minMaxText}>Min {Math.round(meteo.temperature_min)}°</Text>
+            </View>
           </View>
         </View>
 
-        <View style={styles.detailRow}>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>💧 Humidité</Text>
-            <Text style={styles.detailValue}>{meteo.humidite}%</Text>
+        {/* Stats détaillées */}
+        <View style={styles.statsGrid}>
+          <View style={styles.statCard}>
+            <Ionicons name="water" size={28} color={Colors.primary.main} />
+            <Text style={styles.statValue}>{meteo.humidite}%</Text>
+            <Text style={styles.statLabel}>Humidité</Text>
           </View>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>🌬️ Vent</Text>
-            <Text style={styles.detailValue}>{meteo.vitesse_vent} m/s</Text>
+
+          <View style={styles.statCard}>
+            <Ionicons name="speedometer" size={28} color={Colors.primary.main} />
+            <Text style={styles.statValue}>{meteo.vitesse_vent}</Text>
+            <Text style={styles.statLabel}>Vent (m/s)</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Ionicons name="analytics" size={28} color={Colors.primary.main} />
+            <Text style={styles.statValue}>{meteo.pression}</Text>
+            <Text style={styles.statLabel}>Pression</Text>
+          </View>
+
+          <View style={styles.statCard}>
+            <Ionicons name="thermometer" size={28} color={Colors.primary.main} />
+            <Text style={styles.statValue}>{Math.round(meteo.ressenti)}°</Text>
+            <Text style={styles.statLabel}>Ressenti</Text>
           </View>
         </View>
 
-        <View style={styles.detailRow}>
-          <View style={styles.detailItem}>
-            <Text style={styles.detailLabel}>🎚️ Pression</Text>
-            <Text style={styles.detailValue}>{meteo.pression} hPa</Text>
+        {/* Soleil & Lune - Afficher seulement si données disponibles */}
+        {(meteo.lever_soleil || meteo.coucher_soleil) && (
+          <SunMoonCard
+            sunrise={meteo.lever_soleil}
+            sunset={meteo.coucher_soleil}
+          />
+        )}
+
+        {/* Prévisions prochains jours */}
+        <WeekForecast previsions={ville.previsions || []} />
+
+        {/* Prévisions horaires */}
+        {ville.previsions && ville.previsions.length > 0 && (
+          <View style={styles.forecastSection}>
+            <Text style={styles.sectionTitle}>Prévisions 24h</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.forecastList}
+            >
+              {ville.previsions.slice(0, 8).map((prev: any, index: number) => {
+                // Parser l'heure de manière robuste
+                let heureStr = '';
+                try {
+                  if (prev.date_heure) {
+                    const date = new Date(prev.date_heure);
+                    if (!isNaN(date.getTime())) {
+                      heureStr = `${date.getHours()}h`;
+                    } else {
+                      heureStr = `+${index * 3}h`;
+                    }
+                  } else {
+                    heureStr = `+${index * 3}h`;
+                  }
+                } catch (e) {
+                  heureStr = `+${index * 3}h`;
+                }
+
+                return (
+                  <View key={index} style={styles.forecastItem}>
+                    <Text style={styles.forecastTime}>{heureStr}</Text>
+                    <WeatherIcon code={prev.icone || '01d'} size={40} />
+                    <Text style={styles.forecastTemp}>
+                      {Math.round(prev.temperature || 0)}°
+                    </Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
           </View>
+        )}
+
+        {/* Auto-refresh indicator */}
+        <View style={styles.autoRefreshInfo}>
+          <Ionicons name="refresh-circle" size={16} color={Colors.text.light} />
+          <Text style={styles.autoRefreshText}>
+            Actualisation automatique toutes les 5 minutes
+          </Text>
         </View>
-      </View>
+      </ScrollView>
 
-      {/* Prévisions sur 24h */}
-      <View style={styles.previsionsContainer}>
-        <Text style={styles.sectionTitle}>Prévisions sur 24h</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {ville.previsions && ville.previsions.map((prevision: any) => (
-            <CartePrevision key={prevision.id} prevision={prevision} />
-          ))}
-        </ScrollView>
-      </View>
-
-      {/* Boutons d'action */}
-      <View style={styles.buttonsContainer}>
-        <TouchableOpacity
-          style={[styles.button, styles.refreshButton]}
-          onPress={actualiserMeteo}
-          disabled={actualisationEnCours}
-        >
-          {actualisationEnCours ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <Text style={styles.buttonText}>🔄 Actualiser</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.button, styles.deleteButton]}
-          onPress={supprimerVille}
-        >
-          <Text style={styles.buttonText}>🗑️ Supprimer</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Dialog de confirmation de suppression */}
       <ConfirmDialog
         visible={showDeleteDialog}
-        title="🗑️ Supprimer la ville"
+        title="Supprimer cette ville ?"
         message={`Voulez-vous vraiment supprimer ${ville.nom} de votre liste ?`}
-        confirmText="Supprimer"
-        cancelText="Annuler"
-        onConfirm={confirmerSuppression}
-        onCancel={annulerSuppression}
+        onConfirm={() => {
+          setShowDeleteDialog(false);
+          supprimerVille();
+        }}
+        onCancel={() => setShowDeleteDialog(false)}
       />
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: Colors.background.default,
   },
-  centeredContainer: {
+  loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
-  },
-  loadingText: {
-    marginTop: 10,
-    fontSize: 16,
-    color: '#666',
-  },
-  errorText: {
-    fontSize: 18,
-    color: '#999',
+    backgroundColor: Colors.background.default,
   },
   header: {
-    backgroundColor: '#4A90E2',
-    paddingVertical: 30,
+    paddingTop: 50,
+    paddingBottom: 24,
+    paddingHorizontal: 20,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  headerButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  nomVille: {
-    fontSize: 28,
-    fontWeight: 'bold',
+  headerTitle: {
+    fontSize: 26,
+    fontWeight: '700',
     color: '#fff',
-    marginBottom: 10,
+    flex: 1,
+    textAlign: 'center',
   },
-  iconeGrande: {
-    width: 120,
-    height: 120,
+  country: {
+    fontSize: 16,
+    color: 'rgba(255, 255, 255, 0.85)',
+    textAlign: 'center',
+    fontWeight: '500',
   },
-  temperatureGrande: {
-    fontSize: 64,
-    fontWeight: 'bold',
-    color: '#fff',
+  content: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 40,
+  },
+  mainWeatherSection: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 20,
+  },
+  temperature: {
+    fontSize: 72,
+    fontWeight: '200',
+    color: Colors.text.primary,
+    letterSpacing: -4,
+    marginTop: 16,
   },
   description: {
     fontSize: 20,
-    color: '#fff',
+    color: Colors.text.secondary,
     textTransform: 'capitalize',
-    marginTop: 5,
+    fontWeight: '500',
+    marginTop: 8,
   },
-  ressenti: {
-    fontSize: 16,
-    color: '#e0e0e0',
-    marginTop: 5,
-  },
-  detailsContainer: {
-    backgroundColor: '#fff',
-    marginVertical: 15,
-    marginHorizontal: 20,
-    borderRadius: 15,
-    padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 5,
-  },
-  detailRow: {
+  minMaxRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginVertical: 10,
+    gap: 24,
+    marginTop: 16,
   },
-  detailItem: {
+  minMaxItem: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 6,
+  },
+  minMaxText: {
+    fontSize: 16,
+    color: Colors.text.secondary,
+    fontWeight: '600',
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 16,
+    gap: 12,
+    marginBottom: 24,
+  },
+  statCard: {
     flex: 1,
+    minWidth: '46%',
+    backgroundColor: Colors.background.card,
+    borderRadius: 16,
+    padding: 20,
+    alignItems: 'center',
+    gap: 8,
   },
-  detailLabel: {
-    fontSize: 14,
-    color: '#888',
-    marginBottom: 5,
+  statValue: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: Colors.text.primary,
   },
-  detailValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
+  statLabel: {
+    fontSize: 13,
+    color: Colors.text.secondary,
+    fontWeight: '500',
   },
-  previsionsContainer: {
-    marginVertical: 15,
+  forecastSection: {
+    marginBottom: 24,
   },
   sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
+    fontSize: 18,
+    fontWeight: '700',
+    color: Colors.text.primary,
     marginLeft: 20,
-    marginBottom: 15,
+    marginBottom: 16,
   },
-  buttonsContainer: {
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    marginVertical: 20,
-    justifyContent: 'space-between',
+  forecastList: {
+    paddingHorizontal: 16,
+    gap: 12,
   },
-  button: {
-    flex: 1,
-    paddingVertical: 15,
-    borderRadius: 10,
+  forecastItem: {
     alignItems: 'center',
-    marginHorizontal: 5,
+    backgroundColor: Colors.background.card,
+    borderRadius: 16,
+    padding: 16,
+    gap: 12,
+    minWidth: 80,
   },
-  refreshButton: {
-    backgroundColor: '#4A90E2',
+  forecastTime: {
+    fontSize: 14,
+    color: Colors.text.secondary,
+    fontWeight: '600',
   },
-  deleteButton: {
-    backgroundColor: '#E74C3C',
+  forecastTemp: {
+    fontSize: 18,
+    color: Colors.text.primary,
+    fontWeight: '700',
   },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
+  autoRefreshInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 16,
+  },
+  autoRefreshText: {
+    fontSize: 13,
+    color: Colors.text.light,
+    fontWeight: '500',
   },
 });

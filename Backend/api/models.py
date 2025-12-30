@@ -9,10 +9,15 @@ class Ville(models.Model):
     longitude = models.FloatField()
     date_ajout = models.DateTimeField(auto_now_add=True)
     
+    # Système de favoris
+    est_favori = models.BooleanField(default=False)
+    ordre_affichage = models.IntegerField(default=0)
+    
     class Meta:
         verbose_name = "Ville"
         verbose_name_plural = "Villes"
         unique_together = ['nom', 'pays']  # Évite les doublons
+        ordering = ['-est_favori', 'ordre_affichage', 'nom']  # Favoris en premier
     
     def __str__(self):
         return f"{self.nom}, {self.pays}"
@@ -30,6 +35,8 @@ class Meteo(models.Model):
     humidite = models.IntegerField()  # En pourcentage
     pression = models.IntegerField()  # En hPa
     vitesse_vent = models.FloatField()  # En m/s
+    lever_soleil = models.IntegerField(null=True, blank=True)  # Timestamp UNIX
+    coucher_soleil = models.IntegerField(null=True, blank=True)  # Timestamp UNIX
     timestamp = models.DateTimeField()
     date_recuperation = models.DateTimeField(auto_now_add=True)
     
